@@ -14,7 +14,8 @@ jobs:
     steps:
       - name: Ask for the next review
         env:
-          GH_TOKEN: ${{ github.token }}
+          # CodeRabbit ignores commands from bot accounts, so post as the repo owner with a fine-grained token
+          GH_TOKEN: ${{ secrets.CODERABBIT_NUDGE_TOKEN || github.token }}
           R: ${{ github.repository }}
         run: |
           prs=$(gh pr list -R "$R" --state open --limit 100 --json number,headRefName \
