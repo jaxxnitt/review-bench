@@ -1,0 +1,30 @@
+# Asks CodeRabbit to review the next bench PR it hasn't reviewed yet, once an hour (its free tier allows about one
+# review an hour, and it doesn't review this repo on its own). Bug PRs first, then fix PRs.
+name: coderabbit-queue
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+permissions:
+  pull-requests: write
+  issues: write
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask for the next review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          prs=$(gh pr list -R "$R" --state open --limit 100 --json number,headRefName \
+            --jq '[.[] | {n: .number, k: (if (.headRefName | endswith("bug-head")) then 0 else 1 end)}] | sort_by(.k, .n) | .[].n')
+          for n in $prs; do
+            if gh api "repos/$R/pulls/$n/reviews" --jq '.[].user.login' | grep -q '^coderabbitai\[bot\]$'; then
+              continue
+            fi
+            gh pr comment "$n" -R "$R" --body "@coderabbitai review"
+            echo "asked for a review of #$n"
+            exit 0
+          done
+          echo "every PR has a CodeRabbit review"
